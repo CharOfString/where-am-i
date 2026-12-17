@@ -17,4 +17,5 @@ clean:
 	rm -rf build/*
 	rm -rf src/*.cmi
 	rm -rf src/*.cmx
+	rm -rf src/*.cmo
 	rm -rf src/*.o
