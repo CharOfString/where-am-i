@@ -7,6 +7,10 @@ stages:
   services:
     - name: docker:27-dind
       alias: docker
+      command:
+        - "--mtu=1400"
+        - "--registry-mirror=https://docker.m.daocloud.io"
+        - "--registry-mirror=https://docker.1ms.run"
   variables:
     DOCKER_HOST: tcp://docker:2375
     DOCKER_TLS_CERTDIR: ""
@@ -28,7 +32,9 @@ stages:
       FROM ${BASE_IMAGE}
       RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential debhelper fakeroot ocaml
       WORKDIR /src
-      COPY Makefile COPYING README.md src debian /src/
+      COPY Makefile COPYING README.md /src/
+      COPY src/ /src/src/
+      COPY debian/ /src/debian/
       RUN dpkg-buildpackage -us -uc && mkdir -p artifacts && mv ../whereami_* artifacts/
       EOF
     - docker build --platform "linux/${ARCH}" -f Dockerfile.ci -t "whereami-${DISTRO}-${ARCH}" .
@@ -69,15 +75,16 @@ build:archlinux:
     - |
       cat > Dockerfile.ci <<EOF
       FROM ${BASE_IMAGE}
-      RUN pacman -Syu --noconfirm --needed ocaml shadow
+      RUN pacman --disable-sandbox -Syu --noconfirm --needed ocaml shadow
       RUN useradd -m builder
       WORKDIR /src
-      COPY Makefile COPYING README.md src /src/
+      COPY Makefile COPYING README.md /src/
+      COPY src/ /src/src/
       COPY arch/PKGBUILD /src/arch/PKGBUILD
       RUN chown -R builder:builder /src
       USER builder
       ENV HOME=/home/builder
-      RUN cd /src/arch && makepkg --noconfirm --cleanbuild && mkdir -p /src/artifacts && mv *.pkg.tar.zst /src/artifacts/
+      RUN cd /src/arch && makepkg --noconfirm --cleanbuild && mkdir -p /src/artifacts && mv *.pkg.tar.* /src/artifacts/
       EOF
     - docker build --platform "linux/${ARCH}" -f Dockerfile.ci -t "whereami-${DISTRO}-${ARCH}" .
     - mkdir -p artifacts
