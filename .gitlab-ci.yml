@@ -1,0 +1,86 @@
+stages:
+  - package
+
+.docker-builder:
+  stage: package
+  image: docker:27-cli
+  services:
+    - name: docker:27-dind
+      alias: docker
+  variables:
+    DOCKER_HOST: tcp://docker:2375
+    DOCKER_TLS_CERTDIR: ""
+  before_script:
+    - until docker info >/dev/null 2>&1; do sleep 1; done
+    - printf '.git\nartifacts\n' > .dockerignore
+    - docker run --privileged --rm tonistiigi/binfmt --install all
+  artifacts:
+    name: "whereami-${DISTRO}-${ARCH}"
+    paths:
+      - artifacts/
+    expire_in: 1 week
+
+.deb-build:
+  extends: .docker-builder
+  script:
+    - |
+      cat > Dockerfile.ci <<EOF
+      FROM ${BASE_IMAGE}
+      RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential debhelper fakeroot ocaml
+      WORKDIR /src
+      COPY Makefile COPYING README.md src debian /src/
+      RUN dpkg-buildpackage -us -uc && mkdir -p artifacts && mv ../whereami_* artifacts/
+      EOF
+    - docker build --platform "linux/${ARCH}" -f Dockerfile.ci -t "whereami-${DISTRO}-${ARCH}" .
+    - mkdir -p artifacts
+    - docker create --name out "whereami-${DISTRO}-${ARCH}"
+    - docker cp out:/src/artifacts/. artifacts/
+    - docker rm out
+
+build:ubuntu-26:
+  extends: .deb-build
+  parallel:
+    matrix:
+      - ARCH: [amd64, arm64]
+  variables:
+    DISTRO: ubuntu-26
+    BASE_IMAGE: ubuntu:26.04
+
+build:debian-13:
+  extends: .deb-build
+  parallel:
+    matrix:
+      - ARCH: [amd64, arm64]
+  variables:
+    DISTRO: debian-13
+    BASE_IMAGE: debian:13
+
+build:archlinux:
+  extends: .docker-builder
+  parallel:
+    matrix:
+      - ARCH: amd64
+        BASE_IMAGE: archlinux:base-devel
+      - ARCH: arm64
+        BASE_IMAGE: menci/archlinuxarm:base-devel
+  variables:
+    DISTRO: archlinux
+  script:
+    - |
+      cat > Dockerfile.ci <<EOF
+      FROM ${BASE_IMAGE}
+      RUN pacman -Syu --noconfirm --needed ocaml shadow
+      RUN useradd -m builder
+      WORKDIR /src
+      COPY Makefile COPYING README.md src /src/
+      COPY arch/PKGBUILD /src/arch/PKGBUILD
+      RUN chown -R builder:builder /src
+      USER builder
+      ENV HOME=/home/builder
+      RUN cd /src/arch && makepkg --noconfirm --cleanbuild && mkdir -p /src/artifacts && mv *.pkg.tar.zst /src/artifacts/
+      EOF
+    - docker build --platform "linux/${ARCH}" -f Dockerfile.ci -t "whereami-${DISTRO}-${ARCH}" .
+    - mkdir -p artifacts
+    - docker create --name out "whereami-${DISTRO}-${ARCH}"
+    - docker cp out:/src/artifacts/. artifacts/
+    - docker rm out
