@@ -1,0 +1,9 @@
+# --> OCaml
+# Build
+*.cmi
+*.cmx
+*.cmo
+*.o
+
+# Artifacts
+build/*
