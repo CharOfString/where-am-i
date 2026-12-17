@@ -1,0 +1,13 @@
+Source: whereami
+Section: utils
+Priority: optional
+Maintainer: CharOfString <root@charofstring.cc>
+Build-Depends: debhelper-compat (= 13), ocaml
+Standards-Version: 4.7.2
+Homepage: https://jihulab.com/CharOfString/where-am-i
+Rules-Requires-Root: no
+
+Package: whereami
+Architecture: any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: Prints the current working directory.

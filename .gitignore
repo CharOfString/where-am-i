@@ -7,3 +7,18 @@
 
 # Artifacts
 build/*
+
+# ---> Packaging
+# Debian
+debian/.debhelper/
+debian/debhelper-build-stamp
+debian/files
+debian/whereami/
+debian/*.debhelper
+debian/*.debhelper.log
+debian/*.substvars
+debian/tmp/
+
+# Archlinux
+arch/*
+!arch/PKGBUILD

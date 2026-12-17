@@ -1,0 +1,29 @@
+# Maintainer: CharOfString <root@charofstring.cc>
+
+pkgname=whereami
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Print the current working directory"
+arch=('x86_64')
+url="https://jihulab.com/CharOfString/where-am-i"
+license=('MIT')
+makedepends=()
+source=()
+sha256sums=()
+
+build() {
+  cp -a "$startdir/../Makefile" \
+        "$startdir/../COPYING" \
+        "$startdir/../README.md" \
+        "$startdir/../src" \
+        "$srcdir/"
+
+  cd "$srcdir"
+  make
+}
+
+package() {
+  install -Dm755 "$srcdir/build/whereami" "$pkgdir/usr/bin/whereami"
+  install -Dm644 "$srcdir/COPYING" "$pkgdir/usr/share/licenses/$pkgname/COPYING"
+  install -Dm644 "$srcdir/README.md" "$pkgdir/usr/share/doc/$pkgname/README.md"
+}

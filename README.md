@@ -33,5 +33,21 @@ $ ocamlc src/main.ml -o whereami
 
 Even build manually, you may also use `make clean` for cleanup, but you will need to delete the ELF manually.
 
+## Packaging
+### Note
+You must have OCaml installed. For installing OCaml, see: https://ocaml.org/install#linux_mac_bsd
+
+### Debian
+```bash
+$ dpkg-buildpackage -us -uc
+```
+You may find your artifacts in the parent directlry.
+
+### Arch Linux
+```bash
+$ cd packaging/arch
+$ makepkg -si
+```
+
 ## COPYING
 This project is licensed under MIT. You may obtain a license [here](./COPYING).
