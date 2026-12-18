@@ -1,4 +1,10 @@
-whereami (1.0.0) unstable; urgency=medium
+whereami (1.0.0-2) unstable; urgency=medium
+
+  * Added GitHub auto release.
+
+ -- CharOfString <root@charofstring.cc>  Thu, 17 Dec 2026 18:33:02 -0600
+
+whereami (1.0.0-1) unstable; urgency=medium
 
   * Initial release.
 
