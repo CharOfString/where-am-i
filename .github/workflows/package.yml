@@ -1,0 +1,170 @@
+name: Package
+
+on:
+  push:
+    tags:
+      - '*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.distro }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - distro: ubuntu-26
+            package: deb
+            image: ubuntu:26.04
+            arch: amd64
+            runner: ubuntu-24.04
+          - distro: ubuntu-26
+            package: deb
+            image: ubuntu:26.04
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - distro: debian-13
+            package: deb
+            image: debian:13
+            arch: amd64
+            runner: ubuntu-24.04
+          - distro: debian-13
+            package: deb
+            image: debian:13
+            arch: arm64
+            runner: ubuntu-24.04-arm
+          - distro: archlinux
+            package: arch
+            image: archlinux:base-devel
+            arch: amd64
+            runner: ubuntu-24.04
+          - distro: archlinux
+            package: arch
+            image: menci/archlinuxarm:base-devel
+            arch: arm64
+            runner: ubuntu-24.04-arm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build Debian/Ubuntu package
+        if: matrix.package == 'deb'
+        env:
+          BASE_IMAGE: ${{ matrix.image }}
+          DISTRO: ${{ matrix.distro }}
+          ARCH: ${{ matrix.arch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '.git\nartifacts\n' > .dockerignore
+          cat > Dockerfile.ci <<EOF
+          FROM ${BASE_IMAGE}
+          RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential debhelper fakeroot ocaml
+          WORKDIR /src
+          COPY Makefile COPYING README.md /src/
+          COPY src/ /src/src/
+          COPY debian/ /src/debian/
+          RUN dpkg-buildpackage -us -uc && mkdir -p artifacts && mv ../whereami_* artifacts/
+          EOF
+          docker build --platform "linux/${ARCH}" -f Dockerfile.ci -t "whereami-${DISTRO}-${ARCH}" .
+          mkdir -p "artifacts/${DISTRO}-${ARCH}"
+          docker create --name out "whereami-${DISTRO}-${ARCH}"
+          docker cp out:/src/artifacts/. "artifacts/${DISTRO}-${ARCH}/"
+          docker rm out
+
+      - name: Build Arch Linux package
+        if: matrix.package == 'arch'
+        env:
+          BASE_IMAGE: ${{ matrix.image }}
+          DISTRO: ${{ matrix.distro }}
+          ARCH: ${{ matrix.arch }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '.git\nartifacts\n' > .dockerignore
+          cat > Dockerfile.ci <<EOF
+          FROM ${BASE_IMAGE}
+          RUN pacman --disable-sandbox -Syu --noconfirm --needed ocaml shadow
+          RUN useradd -m builder
+          WORKDIR /src
+          COPY Makefile COPYING README.md /src/
+          COPY src/ /src/src/
+          COPY arch/PKGBUILD /src/arch/PKGBUILD
+          RUN chown -R builder:builder /src
+          USER builder
+          ENV HOME=/home/builder
+          RUN cd /src/arch && makepkg --noconfirm --cleanbuild && mkdir -p /src/artifacts && mv *.pkg.tar.* /src/artifacts/
+          EOF
+          docker build --platform "linux/${ARCH}" -f Dockerfile.ci -t "whereami-${DISTRO}-${ARCH}" .
+          mkdir -p "artifacts/${DISTRO}-${ARCH}"
+          docker create --name out "whereami-${DISTRO}-${ARCH}"
+          docker cp out:/src/artifacts/. "artifacts/${DISTRO}-${ARCH}/"
+          docker rm out
+
+      - name: Upload package artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: whereami-${{ matrix.distro }}-${{ matrix.arch }}
+          path: artifacts/${{ matrix.distro }}-${{ matrix.arch }}/
+          if-no-files-found: error
+
+  release:
+    name: Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      pull-requests: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download package artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: packages
+
+      - name: Generate release notes
+        id: tag_changelog
+        uses: loopwerk/tag-changelog@v1
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare release assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          while IFS= read -r file; do
+            rel="${file#packages/}"
+            dir="${rel%%/*}"
+            base="$(basename "${file}")"
+            cp "${file}" "release-assets/${dir}_${base}"
+          done < <(find packages -type f | sort)
+          if [ -z "$(ls -A release-assets)" ]; then
+            echo "No package artifacts found" >&2
+            exit 1
+          fi
+          ls -l release-assets
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_NOTES: ${{ steps.tag_changelog.outputs.changes }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          if [ -n "${RELEASE_NOTES}" ]; then
+            printf '%s\n' "${RELEASE_NOTES}" > release-notes.md
+          else
+            echo "Release ${TAG}" > release-notes.md
+          fi
+          gh release create "${TAG}" release-assets/* \
+            --title "whereami ${TAG}" \
+            --notes-file release-notes.md
