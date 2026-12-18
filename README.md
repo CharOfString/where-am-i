@@ -51,3 +51,6 @@ $ makepkg -si
 
 ## COPYING
 This project is licensed under MIT. You may obtain a license [here](./COPYING).
+
+Third-party components and their licenses are documented in
+[THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).

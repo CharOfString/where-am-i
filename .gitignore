@@ -22,3 +22,7 @@ debian/tmp/
 # Archlinux
 arch/*
 !arch/PKGBUILD
+
+# Python
+__pycache__/
+*.pyc

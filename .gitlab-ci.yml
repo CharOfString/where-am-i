@@ -1,5 +1,16 @@
+workflow:
+  rules:
+    - if: $CI_COMMIT_TAG
+    - if: $CI_PIPELINE_SOURCE == "web"
+    - if: $CI_PIPELINE_SOURCE == "api"
+    - when: never
+
+variables:
+  GIT_DEPTH: 0
+
 stages:
   - package
+  - release
 
 .docker-builder:
   stage: package
@@ -38,9 +49,9 @@ stages:
       RUN dpkg-buildpackage -us -uc && mkdir -p artifacts && mv ../whereami_* artifacts/
       EOF
     - docker build --platform "linux/${ARCH}" -f Dockerfile.ci -t "whereami-${DISTRO}-${ARCH}" .
-    - mkdir -p artifacts
+    - mkdir -p "artifacts/${DISTRO}-${ARCH}"
     - docker create --name out "whereami-${DISTRO}-${ARCH}"
-    - docker cp out:/src/artifacts/. artifacts/
+    - docker cp out:/src/artifacts/. "artifacts/${DISTRO}-${ARCH}/"
     - docker rm out
 
 build:ubuntu-26:
@@ -87,7 +98,64 @@ build:archlinux:
       RUN cd /src/arch && makepkg --noconfirm --cleanbuild && mkdir -p /src/artifacts && mv *.pkg.tar.* /src/artifacts/
       EOF
     - docker build --platform "linux/${ARCH}" -f Dockerfile.ci -t "whereami-${DISTRO}-${ARCH}" .
-    - mkdir -p artifacts
+    - mkdir -p "artifacts/${DISTRO}-${ARCH}"
     - docker create --name out "whereami-${DISTRO}-${ARCH}"
-    - docker cp out:/src/artifacts/. artifacts/
+    - docker cp out:/src/artifacts/. "artifacts/${DISTRO}-${ARCH}/"
     - docker rm out
+
+release:
+  stage: release
+  image: alpine:latest
+  rules:
+    - if: $CI_COMMIT_TAG
+  before_script:
+    - apk add --no-cache git curl jq python3
+  script:
+    - |
+      set -eu
+      VERSION="${CI_COMMIT_TAG#v}"
+      git fetch --tags --force --quiet
+      PREV_TAG="$(git describe --tags --abbrev=0 "${CI_COMMIT_TAG}^" 2>/dev/null || true)"
+      if [ -n "${PREV_TAG}" ]; then
+        RANGE="${PREV_TAG}..${CI_COMMIT_TAG}"
+      else
+        RANGE="${CI_COMMIT_TAG}"
+      fi
+      NOTES="$(python3 scripts/tag-changelog.py "${RANGE}")"
+      if [ -z "${NOTES}" ]; then
+        NOTES="Release ${CI_COMMIT_TAG}"
+      fi
+      NOTES_JSON="$(printf '%s' "${NOTES}" | jq -Rs .)"
+      PACKAGE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/whereami/${VERSION}"
+      LINKS=""
+      for file in $(find artifacts -type f | sort); do
+        rel="${file#artifacts/}"
+        dir="$(dirname "${rel}")"
+        base="$(basename "${rel}")"
+        name="${dir}_${base}"
+        url="${PACKAGE_URL}/${name}"
+        curl --fail --silent --show-error \
+          --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+          --upload-file "${file}" "${url}"
+        entry="{\"name\":\"${name}\",\"url\":\"${url}\",\"link_type\":\"package\"}"
+        if [ -n "${LINKS}" ]; then
+          LINKS="${LINKS},${entry}"
+        else
+          LINKS="${entry}"
+        fi
+      done
+      cat > release.json <<EOF
+      {
+        "name": "whereami ${CI_COMMIT_TAG}",
+        "tag_name": "${CI_COMMIT_TAG}",
+        "description": ${NOTES_JSON},
+        "assets": {
+          "links": [${LINKS}]
+        }
+      }
+      EOF
+      curl --fail --silent --show-error --request POST \
+        --header "JOB-TOKEN: ${CI_JOB_TOKEN}" \
+        --header "Content-Type: application/json" \
+        --data @release.json \
+        "${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/releases"

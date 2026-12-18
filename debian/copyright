@@ -3,8 +3,14 @@ Upstream-Name: whereami
 Upstream-Contact: CharOfString <root@charofstring.cc>
 Source: https://jihulab.com/CharOfString/where-am-i
 
+Files: scripts/tag-changelog.py
+Copyright: 2021 Loopwerk
+License: MIT
+
 Files: *
 Copyright: 2026 CharOfString
+License: MIT
+
 License: MIT
  Permission is hereby granted, free of charge, to any person obtaining a copy
  of this software and associated documentation files (the "Software"), to deal
