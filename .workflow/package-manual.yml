@@ -1,0 +1,130 @@
+version: '1.0'
+name: package-manual
+displayName: Package (Manual)
+
+stages:
+  - name: build-ubuntu-26-amd64
+    displayName: Ubuntu 26 (amd64)
+    strategy: naturally
+    trigger: auto
+    executor: []
+    steps:
+      - step: execute@docker
+        name: build_ubuntu_26_amd64
+        displayName: Build Ubuntu 26 amd64 package
+        certificate: ''
+        image: ubuntu:26.04
+        command:
+          - bash scripts/gitee-build-deb.sh ubuntu-26 amd64
+        artifacts:
+          - name: PKG_UBUNTU_26_AMD64
+            path:
+              - ./dist/whereami-ubuntu-26-amd64.deb
+        notify: []
+        strategy:
+          retry: '0'
+
+  - name: build-ubuntu-26-arm64
+    displayName: Ubuntu 26 (arm64)
+    strategy: naturally
+    trigger: auto
+    executor: []
+    steps:
+      - step: execute@docker
+        name: build_ubuntu_26_arm64
+        displayName: Build Ubuntu 26 arm64 package
+        certificate: ''
+        image: arm64v8/ubuntu:26.04
+        command:
+          - bash scripts/gitee-build-deb.sh ubuntu-26 arm64
+        artifacts:
+          - name: PKG_UBUNTU_26_ARM64
+            path:
+              - ./dist/whereami-ubuntu-26-arm64.deb
+        notify: []
+        strategy:
+          retry: '0'
+
+  - name: build-debian-13-amd64
+    displayName: Debian 13 (amd64)
+    strategy: naturally
+    trigger: auto
+    executor: []
+    steps:
+      - step: execute@docker
+        name: build_debian_13_amd64
+        displayName: Build Debian 13 amd64 package
+        certificate: ''
+        image: debian:13
+        command:
+          - bash scripts/gitee-build-deb.sh debian-13 amd64
+        artifacts:
+          - name: PKG_DEBIAN_13_AMD64
+            path:
+              - ./dist/whereami-debian-13-amd64.deb
+        notify: []
+        strategy:
+          retry: '0'
+
+  - name: build-debian-13-arm64
+    displayName: Debian 13 (arm64)
+    strategy: naturally
+    trigger: auto
+    executor: []
+    steps:
+      - step: execute@docker
+        name: build_debian_13_arm64
+        displayName: Build Debian 13 arm64 package
+        certificate: ''
+        image: arm64v8/debian:13
+        command:
+          - bash scripts/gitee-build-deb.sh debian-13 arm64
+        artifacts:
+          - name: PKG_DEBIAN_13_ARM64
+            path:
+              - ./dist/whereami-debian-13-arm64.deb
+        notify: []
+        strategy:
+          retry: '0'
+
+  - name: build-archlinux-amd64
+    displayName: Arch Linux (amd64)
+    strategy: naturally
+    trigger: auto
+    executor: []
+    steps:
+      - step: execute@docker
+        name: build_archlinux_amd64
+        displayName: Build Arch Linux amd64 package
+        certificate: ''
+        image: archlinux:base-devel
+        command:
+          - bash scripts/gitee-build-arch.sh archlinux amd64
+        artifacts:
+          - name: PKG_ARCHLINUX_AMD64
+            path:
+              - ./dist/whereami-archlinux-amd64.pkg.tar.zst
+        notify: []
+        strategy:
+          retry: '0'
+
+  - name: build-archlinux-arm64
+    displayName: Arch Linux (arm64)
+    strategy: naturally
+    trigger: auto
+    executor: []
+    steps:
+      - step: execute@docker
+        name: build_archlinux_arm64
+        displayName: Build Arch Linux arm64 package
+        certificate: ''
+        image: bamboocz/archlinuxarm:base-devel
+        command:
+          - bash scripts/gitee-build-arch.sh archlinux arm64
+        artifacts:
+          - name: PKG_ARCHLINUX_ARM64
+            path:
+              - ./dist/whereami-archlinux-arm64.pkg.tar.zst
+        notify: []
+        strategy:
+          retry: '0'
