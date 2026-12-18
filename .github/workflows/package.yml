@@ -68,7 +68,7 @@ jobs:
           COPY Makefile COPYING README.md /src/
           COPY src/ /src/src/
           COPY debian/ /src/debian/
-          RUN dpkg-buildpackage -us -uc && mkdir -p artifacts && mv ../whereami_* artifacts/
+          RUN dpkg-buildpackage -us -uc -b && mkdir -p artifacts && mv ../whereami_* artifacts/
           EOF
           docker build --platform "linux/${ARCH}" -f Dockerfile.ci -t "whereami-${DISTRO}-${ARCH}" .
           mkdir -p "artifacts/${DISTRO}-${ARCH}"

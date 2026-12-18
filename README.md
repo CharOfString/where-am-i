@@ -39,7 +39,7 @@ You must have OCaml installed. For installing OCaml, see: https://ocaml.org/inst
 
 ### Debian
 ```bash
-$ dpkg-buildpackage -us -uc
+$ dpkg-buildpackage -us -uc -b
 ```
 You may find your artifacts in the parent directlry.
 
